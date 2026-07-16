@@ -1,0 +1,75 @@
+# CLAUDE.md — hearsay
+
+Search timestamped clips of native speakers (ja / yue / cmn) actually saying a word.
+Full spec: [docs/HANDOFF.md](docs/HANDOFF.md). Read it before changing behavior.
+
+## The two-environment split (hard constraint)
+
+There are two runtime environments and they must never be mixed up:
+
+1. **Web app** (`web/`, Next.js on Vercel) — **read path only**. It never contacts YouTube
+   for transcripts or audio. It reads Supabase, embeds YouTube players, and (phase 2) calls
+   external text APIs server-side.
+2. **Ingestion worker** (`worker/`, Python on the owner's Mac) — **all** YouTube transcript
+   fetching, audio downloading, and ASR happens here. YouTube blocks datacenter IPs
+   (Vercel/AWS/GCP) for transcript/media, so this split is a constraint, not a preference.
+
+**Never fetch YouTube transcripts or audio from serverless / the web app.** If a task seems
+to need it there, it belongs in the worker.
+
+## Media policy (hard constraint)
+
+Playback is always via YouTube embeds or timestamped links. Never store, rehost, or serve
+downloaded audio/video. ASR temp audio is deleted immediately after transcription (a
+`finally` block). Single-user personal tool: no public signup, no multi-tenancy.
+
+## Commands
+
+Web (`cd web`):
+- `pnpm dev` — dev server
+- `pnpm build` — production build (must pass before deploy)
+- `pnpm lint` — eslint
+- `pnpm typecheck` — `tsc --noEmit`
+
+Worker (`cd worker`, uv on PATH — see README if `uv` is not found):
+- `uv sync` — install/lock deps
+- `uv run pytest` — tests
+- `uv run hearsay ingest-channel <url|id> [--limit N]`
+- `uv run hearsay ingest-video <url|id>`
+- `uv run hearsay worker` — poll the jobs table, one job at a time
+- `uv run hearsay retokenize` — rebuild segment_tokens after tokenizer changes
+
+Migrations (`supabase/migrations/`, applied with the Supabase CLI):
+- `supabase db reset` — apply all migrations + `seed.sql` to the local DB
+- `supabase db push` — apply to the linked project
+- Add a new migration as the next `NNNN_name.sql`; never edit an applied migration in place.
+- After applying, set the allowed email (see `supabase/seed.sql`) to match `ALLOWED_EMAIL`.
+
+## Data model is the contract
+
+`supabase/migrations/` defines the interface between worker (writes via service role,
+bypasses RLS) and web (reads via the owner session, RLS-enforced). Both sides depend on
+`segments.text_norm` being normalized identically (NFKC everywhere; OpenCC `t2s` for
+`cmn`/`yue`; never t2s on `ja`). If you change normalization or tokenization, update both
+sides and run `retokenize`.
+
+## Phases (acceptance criteria gate transitions — HANDOFF section 14)
+
+0. Scaffolding — login works, empty search renders, DB reachable.
+1. Corpus core (ja + cmn captions) — ingest a channel, ranked corpus search, cued embeds.
+1.5. Cantonese ASR path — yue transcribes audio by default, quality gate, jyutping.
+2. Federation — external adapters, cached, source-labeled, fail-soft.
+3. Deepening + polish — deepen jobs, saved words, jobs page.
+
+Do not start a phase before the previous phase's acceptance criteria pass. Golden test set
+is HANDOFF section 17.
+
+## Conventions
+
+- Highest-regression areas are tokenization and segment merging — unit tests with fixture
+  transcripts per language come before code that builds on them.
+- Never guess real channels for `worker/seeds/channels.yaml`; the owner fills those in.
+- Env vars: web needs `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY`,
+  `SUPABASE_SERVICE_ROLE_KEY`, `ALLOWED_EMAIL` (+ optional `NADESHIKO_API_KEY`,
+  `RAPIDAPI_KEY`). Worker needs `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY`,
+  `YOUTUBE_API_KEY`, optional `GROQ_API_KEY`, `ASR_ENGINE=groq|sensevoice`.

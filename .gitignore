@@ -1,0 +1,46 @@
+# dependencies
+node_modules/
+web/node_modules/
+.pnp
+.pnp.*
+
+# next.js
+web/.next/
+web/out/
+web/build/
+web/next-env.d.ts
+
+# production
+dist/
+
+# env / secrets
+.env
+.env*.local
+.env.local
+web/.env.local
+worker/.env
+
+# python / uv
+worker/.venv/
+**/__pycache__/
+*.py[cod]
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+
+# worker scratch (ASR temp audio must never be committed)
+worker/tmp/
+*.tmp.wav
+*.tmp.m4a
+*.tmp.webm
+
+# supabase local
+supabase/.branches/
+supabase/.temp/
+
+# misc
+.DS_Store
+*.log
+.vercel
+.turbo
+coverage/

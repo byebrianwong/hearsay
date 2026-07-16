@@ -1,0 +1,34 @@
+# Curated channels for hearsay ingestion.
+#
+# These entries are OBVIOUS PLACEHOLDERS — replace them with real channels before running
+# `hearsay load-seeds` / `hearsay ingest-channel`. Do not index the fake IDs below.
+#
+# Fields per entry:
+#   yt_channel_id  YouTube channel id (starts with "UC...", 24 chars) — required
+#   title          Human-readable channel name — required (channels.title is NOT NULL)
+#   language       ja | yue | cmn — required
+#   trust_tier     1 (best) .. 4; curated channels are usually 1-2 — default 2
+#   active         true to include in bulk indexing — default true
+#   notes          free text (optional)
+
+channels:
+  - yt_channel_id: "UC000000000000_PLACEHOLDER_JA"
+    title: "PLACEHOLDER — Japanese channel"
+    language: "ja"
+    trust_tier: 2
+    active: true
+    notes: "Replace with a real Japanese channel (manual captions preferred)."
+
+  - yt_channel_id: "UC000000000000_PLACEHOLDER_YUE"
+    title: "PLACEHOLDER — Cantonese channel"
+    language: "yue"
+    trust_tier: 2
+    active: true
+    notes: "Cantonese always uses ASR (section 9a); captions are ignored."
+
+  - yt_channel_id: "UC000000000000_PLACEHOLDER_CMN"
+    title: "PLACEHOLDER — Mandarin channel"
+    language: "cmn"
+    trust_tier: 2
+    active: true
+    notes: "Replace with a real Mandarin channel."
