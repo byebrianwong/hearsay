@@ -31,7 +31,7 @@ class ConfigError(RuntimeError):
 @dataclass(frozen=True)
 class Settings:
     supabase_url: str
-    supabase_service_role_key: str
+    supabase_secret_key: str
     youtube_api_key: str | None
     groq_api_key: str | None
     asr_engine: str  # "groq" | "sensevoice"
@@ -56,7 +56,7 @@ def get_settings() -> Settings:
         raise ConfigError(f"ASR_ENGINE must be 'groq' or 'sensevoice', got {engine!r}")
     return Settings(
         supabase_url=_get("SUPABASE_URL", required=True),
-        supabase_service_role_key=_get("SUPABASE_SERVICE_ROLE_KEY", required=True),
+        supabase_secret_key=_get("SUPABASE_SECRET_KEY", required=True),
         youtube_api_key=_get("YOUTUBE_API_KEY"),
         groq_api_key=_get("GROQ_API_KEY"),
         asr_engine=engine,

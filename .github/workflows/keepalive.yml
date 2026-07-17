@@ -2,7 +2,7 @@ name: Supabase keep-alive
 
 # The free Supabase tier pauses a project after ~7 days of inactivity (HANDOFF section 13).
 # This calls the trivial ping() RPC every 3 days to keep it awake. Add repo secrets
-# SUPABASE_URL and SUPABASE_ANON_KEY.
+# SUPABASE_URL and SUPABASE_PUBLISHABLE_KEY.
 
 on:
   schedule:
@@ -16,15 +16,15 @@ jobs:
       - name: Call ping() RPC
         env:
           SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
-          SUPABASE_ANON_KEY: ${{ secrets.SUPABASE_ANON_KEY }}
+          SUPABASE_PUBLISHABLE_KEY: ${{ secrets.SUPABASE_PUBLISHABLE_KEY }}
         run: |
-          if [ -z "$SUPABASE_URL" ] || [ -z "$SUPABASE_ANON_KEY" ]; then
-            echo "Missing SUPABASE_URL or SUPABASE_ANON_KEY secret"; exit 1
+          if [ -z "$SUPABASE_URL" ] || [ -z "$SUPABASE_PUBLISHABLE_KEY" ]; then
+            echo "Missing SUPABASE_URL or SUPABASE_PUBLISHABLE_KEY secret"; exit 1
           fi
           code=$(curl -s -o /tmp/out.txt -w "%{http_code}" \
             -X POST "$SUPABASE_URL/rest/v1/rpc/ping" \
-            -H "apikey: $SUPABASE_ANON_KEY" \
-            -H "Authorization: Bearer $SUPABASE_ANON_KEY" \
+            -H "apikey: $SUPABASE_PUBLISHABLE_KEY" \
+            -H "Authorization: Bearer $SUPABASE_PUBLISHABLE_KEY" \
             -H "Content-Type: application/json" \
             -H "Content-Profile: hearsay" \
             -d '{}')

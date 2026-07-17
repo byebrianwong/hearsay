@@ -33,7 +33,7 @@ MODULES = [
 def test_module_imports_without_env(name, monkeypatch):
     for var in (
         "SUPABASE_URL",
-        "SUPABASE_SERVICE_ROLE_KEY",
+        "SUPABASE_SECRET_KEY",
         "YOUTUBE_API_KEY",
         "GROQ_API_KEY",
         "ASR_ENGINE",
@@ -46,7 +46,7 @@ def test_get_settings_errors_clearly_without_env(monkeypatch):
     from hearsay_worker.config import ConfigError, get_settings
 
     get_settings.cache_clear()
-    for var in ("SUPABASE_URL", "SUPABASE_SERVICE_ROLE_KEY"):
+    for var in ("SUPABASE_URL", "SUPABASE_SECRET_KEY"):
         monkeypatch.delenv(var, raising=False)
     # Also neutralize a real .env so this test is hermetic on the owner's machine.
     monkeypatch.setattr("hearsay_worker.config._ensure_dotenv", lambda: None)

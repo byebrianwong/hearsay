@@ -23,14 +23,14 @@ export async function updateSession(request: NextRequest) {
   if (isPublic(pathname)) return response;
 
   const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
-  const anonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
+  const publishableKey = process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY;
   const allowedEmail = process.env.ALLOWED_EMAIL?.toLowerCase();
 
   // Resolve the user; on any misconfiguration/error, degrade to unauthenticated (no 500).
   let userEmail: string | null = null;
-  if (url && anonKey) {
+  if (url && publishableKey) {
     try {
-      const supabase = createServerClient(url, anonKey, {
+      const supabase = createServerClient(url, publishableKey, {
         cookies: {
           getAll() {
             return request.cookies.getAll();

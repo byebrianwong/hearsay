@@ -62,8 +62,8 @@ pnpm dev                          # http://localhost:3000
 | var | where to find it |
 |---|---|
 | `NEXT_PUBLIC_SUPABASE_URL` | Supabase → Project Settings → API |
-| `NEXT_PUBLIC_SUPABASE_ANON_KEY` | same page, `anon` `public` key |
-| `SUPABASE_SERVICE_ROLE_KEY` | same page, `service_role` key (server only) |
+| `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` | Project Settings → API Keys → publishable (`sb_publishable_…`) |
+| `SUPABASE_SECRET_KEY` | same page → secret key (`sb_secret_…`); server only |
 | `ALLOWED_EMAIL` | must equal the `hearsay.config` value from step 1 |
 | `NADESHIKO_API_KEY`, `RAPIDAPI_KEY` | optional (phase 2 external sources) |
 
@@ -88,12 +88,12 @@ All YouTube fetching happens here (datacenter IPs are blocked). Configure:
 
 ```bash
 cd worker
-cp .env.example .env               # SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY, YOUTUBE_API_KEY, ...
+cp .env.example .env               # SUPABASE_URL, SUPABASE_SECRET_KEY, YOUTUBE_API_KEY, ...
 uv sync                            # add: --extra sensevoice  for local Cantonese ASR
 uv run pytest                      # 54 tests, all offline — sanity check the install
 ```
 
-Worker env: `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY`, `YOUTUBE_API_KEY` (required);
+Worker env: `SUPABASE_URL`, `SUPABASE_SECRET_KEY`, `YOUTUBE_API_KEY` (required);
 `GROQ_API_KEY` + `ASR_ENGINE=groq|sensevoice` (needed for Cantonese and any ASR path).
 
 ### Add real channels (only you can — the repo ships placeholders)
@@ -135,7 +135,7 @@ finds the same clips.
 
 ## 5. Keep it alive + optional sources
 
-- **Keep-alive:** add repo secrets `SUPABASE_URL` and `SUPABASE_ANON_KEY`; the
+- **Keep-alive:** add repo secrets `SUPABASE_URL` and `SUPABASE_PUBLISHABLE_KEY`; the
   `.github/workflows/keepalive.yml` action pings every 3 days so the free project doesn't
   pause.
 - **External sources (Phase 2):** set `NADESHIKO_API_KEY` and/or `RAPIDAPI_KEY` (Filmot) in

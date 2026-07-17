@@ -35,7 +35,7 @@ def get_client():
     s = get_settings()
     return create_client(
         s.supabase_url,
-        s.supabase_service_role_key,
+        s.supabase_secret_key,
         options=ClientOptions(schema=DB_SCHEMA),
     )
 

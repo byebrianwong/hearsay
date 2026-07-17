@@ -74,7 +74,8 @@ is HANDOFF section 17.
 - Highest-regression areas are tokenization and segment merging — unit tests with fixture
   transcripts per language come before code that builds on them.
 - Never guess real channels for `worker/seeds/channels.yaml`; the owner fills those in.
-- Env vars: web needs `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY`,
-  `SUPABASE_SERVICE_ROLE_KEY`, `ALLOWED_EMAIL` (+ optional `NADESHIKO_API_KEY`,
-  `RAPIDAPI_KEY`). Worker needs `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY`,
-  `YOUTUBE_API_KEY`, optional `GROQ_API_KEY`, `ASR_ENGINE=groq|sensevoice`.
+- Env vars (new Supabase key format): web needs `NEXT_PUBLIC_SUPABASE_URL`,
+  `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` (`sb_publishable_…`), `SUPABASE_SECRET_KEY`
+  (`sb_secret_…`), `ALLOWED_EMAIL` (+ optional `NADESHIKO_API_KEY`, `RAPIDAPI_KEY`). Worker
+  needs `SUPABASE_URL`, `SUPABASE_SECRET_KEY`, `YOUTUBE_API_KEY`, optional `GROQ_API_KEY`,
+  `ASR_ENGINE=groq|sensevoice`.

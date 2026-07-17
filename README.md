@@ -61,8 +61,8 @@ pnpm dev                       # http://localhost:3000
 | var | purpose |
 |---|---|
 | `NEXT_PUBLIC_SUPABASE_URL` | Supabase project URL |
-| `NEXT_PUBLIC_SUPABASE_ANON_KEY` | anon key (browser + server read via session) |
-| `SUPABASE_SERVICE_ROLE_KEY` | server-only; enqueues jobs, bypasses RLS |
+| `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` | publishable key `sb_publishable_…` (browser + server read via session) |
+| `SUPABASE_SECRET_KEY` | secret key `sb_secret_…`; server-only; enqueues jobs, bypasses RLS |
 | `ALLOWED_EMAIL` | the only email allowed to sign in |
 | `NADESHIKO_API_KEY` | optional (phase 2 external source) |
 | `RAPIDAPI_KEY` | optional (Filmot, phase 2) |
@@ -73,7 +73,7 @@ Sign in with an email OTP; any other email is rejected by middleware and RLS.
 
 ```bash
 cd worker
-cp .env.example .env           # SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY, YOUTUBE_API_KEY, ...
+cp .env.example .env           # SUPABASE_URL, SUPABASE_SECRET_KEY, YOUTUBE_API_KEY, ...
 uv sync
 uv run pytest                  # unit tests (tokenization, segment merging, normalization)
 uv run hearsay ingest-channel <channel_url_or_id> --limit 20
@@ -85,7 +85,7 @@ Fill in real channels in `worker/seeds/channels.yaml` (ships with placeholders o
 ## Keeping Supabase awake
 
 The free tier pauses after ~7 days idle. `.github/workflows/keepalive.yml` runs a trivial
-select every 3 days; add `SUPABASE_URL` and `SUPABASE_ANON_KEY` as repo secrets.
+select every 3 days; add `SUPABASE_URL` and `SUPABASE_PUBLISHABLE_KEY` as repo secrets.
 
 ## Development
 
