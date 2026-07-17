@@ -13,7 +13,8 @@ max_rows = 1000
 [db]
 port = 54322
 shadow_port = 54320
-major_version = 15
+# Match the linked project's Postgres major version (affects local `supabase start` only).
+major_version = 17
 
 [studio]
 enabled = true
