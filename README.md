@@ -30,6 +30,9 @@ Playback is always YouTube embeds/links — no media is ever stored or rehosted.
 
 ## Setup
 
+**New here? Follow the ordered [go-live runbook](docs/SETUP.md)** — it walks clone → Supabase
+→ Vercel → worker → golden-set acceptance in sequence. The condensed version:
+
 ### 1. Database
 
 ```bash
