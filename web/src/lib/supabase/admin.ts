@@ -1,4 +1,5 @@
 import { createClient } from "@supabase/supabase-js";
+import { DB_SCHEMA } from "./schema";
 
 /**
  * Service-role Supabase client. Bypasses RLS — SERVER ONLY. Used to enqueue jobs and read
@@ -13,6 +14,7 @@ export function createAdminClient() {
     );
   }
   return createClient(url, serviceKey, {
+    db: { schema: DB_SCHEMA },
     auth: { autoRefreshToken: false, persistSession: false },
   });
 }

@@ -53,6 +53,11 @@ bypasses RLS) and web (reads via the owner session, RLS-enforced). Both sides de
 `cmn`/`yue`; never t2s on `ja`). If you change normalization or tokenization, update both
 sides and run `retokenize`.
 
+All objects live in a dedicated **`hearsay` schema** (not `public`) so the app can share a
+Supabase project with others. Both clients set their default schema to `hearsay`
+(`web/src/lib/supabase/schema.ts`, `worker/.../db.py`), and the hosted project must expose
+`hearsay` in its API settings. Keep new tables/functions in this schema.
+
 ## Phases (acceptance criteria gate transitions — HANDOFF section 14)
 
 0. Scaffolding — login works, empty search renders, DB reachable.

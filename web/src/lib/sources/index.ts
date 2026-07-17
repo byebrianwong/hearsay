@@ -1,4 +1,4 @@
-import type { SupabaseClient } from "@supabase/supabase-js";
+import type { DbClient } from "../supabase/schema";
 import { normalizeText } from "../normalize";
 import type { Lang, UsageResult } from "../types";
 import type { SourceAdapter } from "./base";
@@ -34,7 +34,7 @@ async function cacheKey(source: string, lang: Lang, normQuery: string): Promise<
  * others (Promise.allSettled). Responses are cached per (source, lang, normalized query).
  */
 export async function searchExternal(
-  supabase: SupabaseClient,
+  supabase: DbClient,
   rawQuery: string,
   langs: Lang[],
 ): Promise<UsageResult[]> {
@@ -57,7 +57,7 @@ export async function searchExternal(
 }
 
 async function fetchOneCached(
-  supabase: SupabaseClient,
+  supabase: DbClient,
   adapter: SourceAdapter,
   rawQuery: string,
   normQuery: string,

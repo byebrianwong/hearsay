@@ -11,7 +11,9 @@ and Python via [uv](https://docs.astral.sh/uv/). If `uv` isn't on PATH after
 
 ## 1. Supabase (unblocks everything)
 
-Create a project at [supabase.com](https://supabase.com) (free tier is fine), then:
+Create a project at [supabase.com](https://supabase.com) (free tier is fine) — **or reuse an
+existing one**: everything lives in a dedicated `hearsay` schema, so it shares a project with
+other apps without colliding (see the note below). Then:
 
 ```bash
 supabase link --project-ref <your-project-ref>
@@ -21,14 +23,25 @@ supabase db push                 # applies supabase/migrations/*.sql
 `0001_init.sql` runs `create extension if not exists pgroonga` — PGroonga is a Supabase
 extension, so this works on the hosted project with no extra step.
 
+**Expose the schema to the API.** So PostgREST (and thus the app) can reach the `hearsay`
+schema, add it in **Dashboard → Project Settings → API → Exposed schemas** (add `hearsay`
+alongside `public`). Local dev already has this via `supabase/config.toml`.
+
 Set the single allowed email (RLS mirrors this; until it's set you are locked out by design):
 
 ```sql
 -- run in the Supabase SQL editor, or via psql against the project:
-insert into app.config (key, value)
+insert into hearsay.config (key, value)
 values ('allowed_email', 'byebrianwong@gmail.com')
 on conflict (key) do update set value = excluded.value;
 ```
+
+> **Sharing a Supabase project.** All hearsay objects (tables, types, functions) are in the
+> `hearsay` schema — nothing is added to `public`. RLS restricts every row to the one owner
+> email, and because `authenticated` in a shared project includes other apps' logged-in
+> users, `hearsay.config` (which holds that email) is readable only through a security-definer
+> function, never granted to `authenticated`. To remove hearsay entirely: `drop schema
+> hearsay cascade;`.
 
 **Gate (Phase 0):** `select 1` works — you can verify later via the app's `/api/health`.
 
@@ -51,7 +64,7 @@ pnpm dev                          # http://localhost:3000
 | `NEXT_PUBLIC_SUPABASE_URL` | Supabase → Project Settings → API |
 | `NEXT_PUBLIC_SUPABASE_ANON_KEY` | same page, `anon` `public` key |
 | `SUPABASE_SERVICE_ROLE_KEY` | same page, `service_role` key (server only) |
-| `ALLOWED_EMAIL` | must equal the `app.config` value from step 1 |
+| `ALLOWED_EMAIL` | must equal the `hearsay.config` value from step 1 |
 | `NADESHIKO_API_KEY`, `RAPIDAPI_KEY` | optional (phase 2 external sources) |
 
 Sign in with the email OTP; the code is emailed by Supabase Auth.
@@ -147,7 +160,9 @@ Once a channel per language is indexed, walk the golden set to formally close th
 
 ## Troubleshooting
 
-- **Locked out of the app** → `app.config` `allowed_email` doesn't match `ALLOWED_EMAIL`.
+- **Locked out of the app** → `hearsay.config` `allowed_email` doesn't match `ALLOWED_EMAIL`.
+- **Empty API / `PGRST106` schema errors** → the `hearsay` schema isn't in the project's
+  Exposed schemas (step 1).
 - **YouTube RequestBlocked/IpBlocked** → home IP throttled; back off, or configure a
   residential proxy (HANDOFF §16). Never move fetching to the web app.
 - **`uv: command not found`** → `export PATH="$HOME/Library/Python/3.9/bin:$PATH"`.

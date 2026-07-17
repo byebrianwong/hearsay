@@ -1,4 +1,4 @@
-import type { SupabaseClient } from "@supabase/supabase-js";
+import type { DbClient } from "./supabase/schema";
 import { detectReading, normalizeText } from "./normalize";
 import {
   LANGS,
@@ -76,7 +76,7 @@ export function applyDiversity<T extends { channelId: string }>(rows: T[]): T[] 
 
 /** Search one language's corpus and assemble ranked, neighbor-attached results. */
 export async function searchLang(
-  supabase: SupabaseClient,
+  supabase: DbClient,
   rawQuery: string,
   lang: Lang,
 ): Promise<{ results: CorpusResult[]; reading: string | null }> {
@@ -158,7 +158,7 @@ export async function searchLang(
  * kanji-only queries are ambiguous between Japanese and Chinese).
  */
 export async function searchCorpus(
-  supabase: SupabaseClient,
+  supabase: DbClient,
   rawQuery: string,
   lang: Lang | "all",
 ): Promise<{

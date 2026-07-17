@@ -19,6 +19,10 @@ from .config import get_settings
 _SEGMENT_CHUNK = 500
 _TOKEN_CHUNK = 500
 
+# hearsay lives in its own Postgres schema so it can share a Supabase project with other
+# apps (see supabase/migrations/0001_init.sql). All table/RPC calls target this schema.
+DB_SCHEMA = "hearsay"
+
 
 def _now_iso() -> str:
     return datetime.now(UTC).isoformat()
@@ -26,10 +30,14 @@ def _now_iso() -> str:
 
 @lru_cache(maxsize=1)
 def get_client():
-    from supabase import create_client
+    from supabase import ClientOptions, create_client
 
     s = get_settings()
-    return create_client(s.supabase_url, s.supabase_service_role_key)
+    return create_client(
+        s.supabase_url,
+        s.supabase_service_role_key,
+        options=ClientOptions(schema=DB_SCHEMA),
+    )
 
 
 def _chunked(rows: list, size: int) -> Iterable[list]:

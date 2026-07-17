@@ -39,10 +39,12 @@ Playback is always YouTube embeds/links — no media is ever stored or rehosted.
 supabase link --project-ref <your-project-ref>   # or `supabase start` for local
 supabase db push                                  # apply migrations/
 # set the allowed email (must equal web ALLOWED_EMAIL); RLS mirrors this check:
-psql "$DATABASE_URL" -c "insert into app.config(key,value) values ('allowed_email','you@example.com') on conflict (key) do update set value=excluded.value;"
+psql "$DATABASE_URL" -c "insert into hearsay.config(key,value) values ('allowed_email','you@example.com') on conflict (key) do update set value=excluded.value;"
 ```
 
-`pgroonga` must be enabled — it is a Supabase extension; `0001_init.sql` runs
+Everything is in a dedicated **`hearsay` schema** (safe to share a Supabase project with
+other apps). Add `hearsay` to the project's Exposed schemas (Dashboard → Project Settings →
+API), and ensure `pgroonga` is enabled — it is a Supabase extension; `0001_init.sql` runs
 `create extension if not exists pgroonga`.
 
 ### 2. Web app

@@ -26,6 +26,7 @@ jobs:
             -H "apikey: $SUPABASE_ANON_KEY" \
             -H "Authorization: Bearer $SUPABASE_ANON_KEY" \
             -H "Content-Type: application/json" \
+            -H "Content-Profile: hearsay" \
             -d '{}')
           echo "HTTP $code"; cat /tmp/out.txt
           # ping() returns 1; treat any 2xx as success.

@@ -4,7 +4,9 @@ project_id = "hearsay"
 [api]
 enabled = true
 port = 54321
-schemas = ["public", "graphql_public"]
+# `hearsay` is exposed so PostgREST serves the app's dedicated schema. On the hosted project,
+# add it under Project Settings -> API -> Exposed schemas as well (see docs/SETUP.md).
+schemas = ["public", "graphql_public", "hearsay"]
 extra_search_path = ["public", "extensions"]
 max_rows = 1000
 
