@@ -148,4 +148,6 @@ export interface SearchResponse {
   external: UsageResult[];
   suggestDeepening: boolean;
   reading: string | null;
+  /** True when the corpus query failed and only external results (if any) are present. */
+  corpusError?: boolean;
 }
