@@ -172,8 +172,17 @@ def index_video(
         raise PipelineError(f"failed to index {yt_video_id!r}: {e}") from e
 
 
-def index_channel(channel_url_or_id: str, *, limit: int | None = None) -> dict:
-    """Index a curated channel's videos. Per-video failures are recorded and skipped."""
+def index_channel(
+    channel_url_or_id: str, *, limit: int | None = None, reindex: bool = False
+) -> dict:
+    """Index a curated channel's videos. Per-video failures are recorded and skipped.
+
+    Videos already stored with ``status='indexed'`` are skipped so a re-run (or a larger
+    ``--limit``) picks up new/failed videos without re-fetching captions, re-running ASR, or
+    re-hitting YouTube for finished work — the IP-block and cost risk of HANDOFF sections 9
+    and 16. Pass ``reindex=True`` to force reprocessing of everything (e.g. after a tokenizer
+    change; ``retokenize`` is usually the cheaper tool for that).
+    """
     from .youtube import list_channel_videos
 
     listing = list_channel_videos(channel_url_or_id, limit=limit)
@@ -187,8 +196,16 @@ def index_channel(channel_url_or_id: str, *, limit: int | None = None) -> dict:
     if not channel.get("active", True):
         raise PipelineError(f"channel {channel['yt_channel_id']!r} is inactive; not indexing")
 
+    video_ids = listing["video_ids"]
+    skipped_existing = 0
+    if not reindex:
+        done = db.indexed_video_ids(video_ids)
+        if done:
+            video_ids = [vid for vid in video_ids if vid not in done]
+            skipped_existing = len(done)
+
     checked = indexed = failed = segments_added = 0
-    for vid in listing["video_ids"]:
+    for vid in video_ids:
         checked += 1
         try:
             summary = index_video(vid, channel_row=channel)
@@ -202,6 +219,7 @@ def index_channel(channel_url_or_id: str, *, limit: int | None = None) -> dict:
         "videos_checked": checked,
         "videos_indexed": indexed,
         "videos_failed": failed,
+        "videos_skipped_existing": skipped_existing,
         "segments_added": segments_added,
     }
 

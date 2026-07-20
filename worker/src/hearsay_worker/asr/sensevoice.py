@@ -46,6 +46,27 @@ def _clean_text(text: str) -> str:
     return rich_transcription_postprocess(text).strip()
 
 
+def _span_ms(stamp) -> tuple[int, int]:
+    """Overall (start_ms, end_ms) from FunASR's ``timestamp``, tolerant of both shapes.
+
+    FunASR may hand back either a flat ``[start_ms, end_ms]`` pair for the whole utterance
+    or a list of per-token ``[start_ms, end_ms]`` pairs. Return the span in both cases; a
+    missing or unrecognized value yields ``(0, 0)`` so an odd stamp never crashes ingestion.
+    """
+    if not isinstance(stamp, (list, tuple)) or len(stamp) == 0:
+        return (0, 0)
+    first = stamp[0]
+    try:
+        if isinstance(first, (list, tuple)):
+            # Nested per-token pairs: span from the first pair's start to the last pair's end.
+            return (int(first[0]), int(stamp[-1][-1]))
+        if len(stamp) >= 2:  # flat [start, end]
+            return (int(stamp[0]), int(stamp[1]))
+    except (TypeError, ValueError, IndexError):
+        return (0, 0)
+    return (0, 0)
+
+
 def transcribe(audio_path: str, language: str) -> list[dict]:  # pragma: no cover - heavy
     model = _model()
     lang = _LANG_CODE.get(language, "auto")
@@ -59,14 +80,12 @@ def transcribe(audio_path: str, language: str) -> list[dict]:  # pragma: no cove
 
     cues: list[dict] = []
     for res in results:
-        # With VAD, funasr returns per-utterance items carrying a [start_ms, end_ms] stamp.
+        # With VAD, funasr returns per-utterance items with a 'timestamp' that is either a
+        # flat [start_ms, end_ms] pair or a list of per-token pairs; _span_ms handles both.
         stamp = res.get("timestamp") or res.get("time")
         text = _clean_text(res.get("text", ""))
         if not text:
             continue
-        if stamp and isinstance(stamp, (list, tuple)) and len(stamp) >= 2:
-            start_ms, end_ms = int(stamp[0]), int(stamp[1])
-        else:
-            start_ms = end_ms = 0
+        start_ms, end_ms = _span_ms(stamp)
         cues.append({"start_ms": start_ms, "end_ms": end_ms, "text": text})
     return cues

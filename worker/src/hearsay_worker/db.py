@@ -136,6 +136,26 @@ def existing_video_ids(yt_video_ids: list[str]) -> set[str]:
     return {r["yt_video_id"] for r in res.data}
 
 
+def indexed_video_ids(yt_video_ids: list[str]) -> set[str]:
+    """Subset of ``yt_video_ids`` already present with ``status='indexed'``.
+
+    Used to skip finished videos on a channel re-run so we don't re-download audio, re-run
+    ASR, or re-hit YouTube for work already done (HANDOFF sections 9, 16). Non-indexed rows
+    (pending / failed / skipped) are intentionally excluded so a re-run can retry them.
+    """
+    if not yt_video_ids:
+        return set()
+    res = (
+        get_client()
+        .table("videos")
+        .select("yt_video_id")
+        .in_("yt_video_id", yt_video_ids)
+        .eq("status", "indexed")
+        .execute()
+    )
+    return {r["yt_video_id"] for r in res.data}
+
+
 def upsert_video(
     *,
     yt_video_id: str,
@@ -218,27 +238,41 @@ def replace_segments_and_tokens(
     ``segments`` is a list of dicts, each with ``idx/start_ms/end_ms/text/text_norm`` and a
     ``tokens`` list (dicts with ``token_idx/surface/lemma/reading/lemma_reading/pos``).
     Returns the number of segments written.
+
+    PostgREST has no cross-table transaction, so this is a delete-then-insert. To honor the
+    module contract ("nothing is left half-indexed"), a failure anywhere in the insert phase
+    deletes whatever partial segments were written (tokens cascade) before re-raising, so the
+    video is left with zero segments rather than a segments-without-tokens mix.
     """
     delete_video_segments(video_id)
-    idx_to_id = _insert_segments(video_id, language, segments)
+    try:
+        idx_to_id = _insert_segments(video_id, language, segments)
 
-    token_rows: list[dict] = []
-    for seg in segments:
-        seg_id = idx_to_id[seg["idx"]]
-        for tok in seg.get("tokens", []):
-            token_rows.append(
-                {
-                    "segment_id": seg_id,
-                    "token_idx": tok["token_idx"],
-                    "language": language,
-                    "surface": tok["surface"],
-                    "lemma": tok["lemma"],
-                    "reading": tok["reading"],
-                    "lemma_reading": tok["lemma_reading"],
-                    "pos": tok.get("pos"),
-                }
-            )
-    _insert_tokens(token_rows)
+        token_rows: list[dict] = []
+        for seg in segments:
+            seg_id = idx_to_id[seg["idx"]]
+            for tok in seg.get("tokens", []):
+                token_rows.append(
+                    {
+                        "segment_id": seg_id,
+                        "token_idx": tok["token_idx"],
+                        "language": language,
+                        "surface": tok["surface"],
+                        "lemma": tok["lemma"],
+                        "reading": tok["reading"],
+                        "lemma_reading": tok["lemma_reading"],
+                        "pos": tok.get("pos"),
+                    }
+                )
+        _insert_tokens(token_rows)
+    except Exception:
+        # Leave no half-indexed state behind (see docstring). Best-effort cleanup; the
+        # original error is what matters, so a failed cleanup must not mask it.
+        try:
+            delete_video_segments(video_id)
+        except Exception:
+            pass
+        raise
     return len(segments)
 
 

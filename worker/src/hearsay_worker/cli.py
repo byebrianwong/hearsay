@@ -41,11 +41,14 @@ def _main(verbose: bool = typer.Option(False, "--verbose", "-v", help="Debug log
 def ingest_channel(
     channel: str = typer.Argument(..., help="Channel URL, @handle, or UC... id"),
     limit: int | None = typer.Option(None, "--limit", "-n", help="Max videos to index"),
+    reindex: bool = typer.Option(
+        False, "--reindex", help="Reprocess already-indexed videos (default: skip them)"
+    ),
 ) -> None:
     """Index a curated channel's videos (channel must exist in the channels table)."""
     from . import pipeline
 
-    _echo(pipeline.index_channel(channel, limit=limit))
+    _echo(pipeline.index_channel(channel, limit=limit, reindex=reindex))
 
 
 @app.command("ingest-video")
