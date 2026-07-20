@@ -1,8 +1,15 @@
-import { NextResponse } from "next/server";
+import { NextResponse, after } from "next/server";
 import { createClient } from "@/lib/supabase/server";
 import { searchCorpus } from "@/lib/search";
 import { searchExternal } from "@/lib/sources";
-import { LANGS, type Lang, type SearchResponse } from "@/lib/types";
+import { LANGS, type CorpusResult, type Lang, type SearchResponse } from "@/lib/types";
+
+type CorpusOutcome = {
+  corpus: Partial<Record<Lang, CorpusResult[]>>;
+  corpusHits: number;
+  reading: string | null;
+  corpusError: boolean;
+};
 
 const SUGGEST_DEEPENING_BELOW = 3; // section 8.8
 
@@ -30,20 +37,28 @@ export async function GET(request: Request) {
   const supabase = await createClient();
   const targets: Lang[] = lang === "all" ? [...LANGS] : [lang];
 
-  // Corpus and external sources run in parallel; a failing external side never blocks corpus.
+  // Corpus and external run in parallel and both fail soft: a transient DB/PGroonga error on
+  // the corpus side (HANDOFF section 16) degrades to "corpus unavailable" with any external
+  // results still returned, rather than 500-ing the whole request.
   const [corpusResult, external] = await Promise.all([
-    searchCorpus(supabase, query, lang),
+    searchCorpus(supabase, query, lang).then(
+      (r): CorpusOutcome => ({ ...r, corpusError: false }),
+      (): CorpusOutcome => ({ corpus: {}, corpusHits: 0, reading: null, corpusError: true }),
+    ),
     searchExternal(supabase, query, targets).catch(() => []),
   ]);
 
-  // Log the query + corpus hit count (best effort; never fail the request over logging).
-  supabase
-    .from("search_log")
-    .insert({ query, language: lang, corpus_hits: corpusResult.corpusHits })
-    .then(
-      () => {},
-      () => {},
-    );
+  // Log the query + corpus hit count after the response is sent (best effort). `after` keeps
+  // the write from being dropped when the serverless function returns (unlike a bare promise).
+  after(async () => {
+    try {
+      await supabase
+        .from("search_log")
+        .insert({ query, language: lang, corpus_hits: corpusResult.corpusHits });
+    } catch {
+      // logging is best-effort; never surface it
+    }
+  });
 
   const body: SearchResponse = {
     query,
@@ -51,8 +66,11 @@ export async function GET(request: Request) {
     corpus: corpusResult.corpus,
     corpusHits: corpusResult.corpusHits,
     external,
-    suggestDeepening: corpusResult.corpusHits < SUGGEST_DEEPENING_BELOW,
+    // Don't invite deepening when we don't actually know the corpus is thin.
+    suggestDeepening:
+      !corpusResult.corpusError && corpusResult.corpusHits < SUGGEST_DEEPENING_BELOW,
     reading: corpusResult.reading,
+    corpusError: corpusResult.corpusError,
   };
   return NextResponse.json(body);
 }

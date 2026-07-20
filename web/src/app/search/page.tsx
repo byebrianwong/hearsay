@@ -1,3 +1,4 @@
+import { after } from "next/server";
 import { Nav } from "@/components/Nav";
 import { SearchBox } from "@/components/SearchBox";
 import { ResultCard } from "@/components/ResultCard";
@@ -6,7 +7,7 @@ import { DeepenButton } from "@/components/DeepenButton";
 import { createClient } from "@/lib/supabase/server";
 import { searchCorpus } from "@/lib/search";
 import { searchExternal } from "@/lib/sources";
-import { LANGS, LANG_LABEL, type Lang } from "@/lib/types";
+import { LANGS, LANG_LABEL, type CorpusResult, type Lang } from "@/lib/types";
 
 function parseLang(raw: string | undefined): Lang | "all" | null {
   if (raw === "all") return "all";
@@ -27,22 +28,37 @@ export default async function SearchPage({
   const targets: Lang[] = lang === "all" ? [...LANGS] : [lang];
 
   // searchCorpus / searchExternal short-circuit to empty for a blank query (no DB call).
-  const [{ corpus, corpusHits, reading }, external] = await Promise.all([
-    searchCorpus(supabase, query, lang),
+  // Both fail soft: a corpus DB/PGroonga error (HANDOFF section 16) degrades to a notice with
+  // external results still shown, rather than rendering Next's default crash page.
+  const [corpusRes, external] = await Promise.all([
+    searchCorpus(supabase, query, lang).then(
+      (r) => ({ ...r, corpusError: false }),
+      () => ({
+        corpus: {} as Partial<Record<Lang, CorpusResult[]>>,
+        corpusHits: 0,
+        reading: null as string | null,
+        corpusError: true,
+      }),
+    ),
     query ? searchExternal(supabase, query, targets).catch(() => []) : Promise.resolve([]),
   ]);
+  const { corpus, corpusHits, reading, corpusError } = corpusRes;
 
   if (query) {
-    supabase
-      .from("search_log")
-      .insert({ query, language: lang, corpus_hits: corpusHits })
-      .then(
-        () => {},
-        () => {},
-      );
+    // Defer the log past render so it isn't dropped when the function returns (best effort).
+    after(async () => {
+      try {
+        await supabase
+          .from("search_log")
+          .insert({ query, language: lang, corpus_hits: corpusHits });
+      } catch {
+        // logging is best-effort
+      }
+    });
   }
 
-  const suggestDeepening = query.length > 0 && corpusHits < 3;
+  // Don't offer deepening when the corpus query failed — we don't know it's actually thin.
+  const suggestDeepening = query.length > 0 && !corpusError && corpusHits < 3;
   const groupedLangs = (lang === "all" ? LANGS : [lang]).filter((l) => (corpus[l]?.length ?? 0) > 0);
 
   return (
@@ -51,7 +67,13 @@ export default async function SearchPage({
       <main className="mx-auto flex w-full max-w-3xl flex-1 flex-col gap-6 px-4 py-6">
         <SearchBox initialQuery={query} initialLang={lang} />
 
-        {query && (
+        {query && corpusError && (
+          <p className="rounded-lg border border-dashed border-border p-3 text-sm text-muted">
+            Corpus search is temporarily unavailable. Showing external sources only.
+          </p>
+        )}
+
+        {query && !corpusError && (
           <p className="text-sm text-muted">
             {corpusHits > 0
               ? `${corpusHits} corpus result${corpusHits === 1 ? "" : "s"}`
@@ -99,7 +121,7 @@ export default async function SearchPage({
           </section>
         )}
 
-        {query && corpusHits === 0 && external.length === 0 && !suggestDeepening && (
+        {query && !corpusError && corpusHits === 0 && external.length === 0 && !suggestDeepening && (
           <p className="text-muted">No results.</p>
         )}
       </main>

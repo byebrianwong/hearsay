@@ -3,7 +3,7 @@
 Polls the ``jobs`` table every 30s, runs **one job at a time**, transitions
 queued -> running -> done/failed, increments ``attempts``, stamps ``started_at`` /
 ``finished_at`` and writes a ``result`` jsonb summary. Job types:
-``index_channel {yt_channel_id, limit?}``, ``index_video {yt_video_id}``,
+``index_channel {yt_channel_id, limit?, reindex?}``, ``index_video {yt_video_id}``,
 ``deepen_word {word, language}``.
 """
 
@@ -27,7 +27,9 @@ def run_job(job: dict) -> dict:
 
     if job_type == "index_channel":
         return pipeline.index_channel(
-            payload["yt_channel_id"], limit=payload.get("limit")
+            payload["yt_channel_id"],
+            limit=payload.get("limit"),
+            reindex=bool(payload.get("reindex", False)),
         )
     if job_type == "index_video":
         return pipeline.index_video(payload["yt_video_id"])
