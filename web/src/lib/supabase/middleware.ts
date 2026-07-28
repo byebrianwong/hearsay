@@ -1,5 +1,6 @@
 import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
+import { authDisabled } from "../auth-mode";
 
 /** Paths reachable without a valid owner session. */
 const PUBLIC_PREFIXES = ["/login", "/auth"];
@@ -15,6 +16,9 @@ function isPublic(pathname: string) {
  */
 export async function updateSession(request: NextRequest) {
   let response = NextResponse.next({ request });
+
+  // No-login mode: let every route through (data is read server-side via the secret key).
+  if (authDisabled()) return response;
 
   const { pathname } = request.nextUrl;
   const isApi = pathname.startsWith("/api");

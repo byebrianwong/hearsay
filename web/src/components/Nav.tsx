@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { authDisabled } from "@/lib/auth-mode";
 
 /** Top nav for authenticated pages. Sign-out posts to the route handler. */
 export function Nav() {
@@ -18,11 +19,13 @@ export function Nav() {
         <Link href="/jobs" className="text-muted hover:text-foreground">
           Jobs
         </Link>
-        <form action="/auth/signout" method="post">
-          <button type="submit" className="text-muted hover:text-foreground">
-            Sign out
-          </button>
-        </form>
+        {!authDisabled() && (
+          <form action="/auth/signout" method="post">
+            <button type="submit" className="text-muted hover:text-foreground">
+              Sign out
+            </button>
+          </form>
+        )}
       </nav>
     </header>
   );
