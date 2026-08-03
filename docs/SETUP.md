@@ -78,7 +78,14 @@ The Next.js app lives in `web/`, so the Vercel project's **Root Directory must b
 - **CLI** (already installed): `cd web && vercel link && vercel --prod`. Add env with
   `vercel env add <NAME>`.
 
-**Gate (Phase 0):** you can log in; the empty search page renders.
+**Access model on the deploy.** Leave `HEARSAY_AUTH_DISABLED` **unset** in Vercel: the site is
+then **public read + admin write** — anyone can search and listen, but only a signed-in
+`ALLOWED_EMAIL` admin can save words or spend YouTube quota (deepen / index). Do **not** set
+`HEARSAY_AUTH_DISABLED=true` on a public deploy — that makes every visitor an admin. (Locally
+it's fine and convenient: `web/.env.local` sets it `true` so you skip login.)
+
+**Gate (Phase 0):** the search page renders for anyone; you can sign in and reach
+`/channels`, `/jobs`, `/saved`.
 
 ---
 

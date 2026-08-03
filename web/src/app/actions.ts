@@ -1,13 +1,24 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import { createClient } from "@/lib/supabase/server";
+import { createClient, isAdmin } from "@/lib/supabase/server";
 import { LANGS, type Lang } from "@/lib/types";
 
 type Result = { ok: boolean; error?: string };
 
 function isLang(v: string): v is Lang {
   return (LANGS as string[]).includes(v);
+}
+
+/**
+ * Every mutation goes through this first. Public visitors get read-only access; only an admin
+ * (local no-auth mode, or a signed-in ALLOWED_EMAIL session) may write. This is the real
+ * enforcement — hiding buttons in the UI is not security, since a server action is a POST
+ * endpoint anyone could invoke directly.
+ */
+async function requireAdmin(): Promise<Result | null> {
+  if (await isAdmin()) return null;
+  return { ok: false, error: "Sign in as the owner to make changes." };
 }
 
 /** Extract a YouTube channel identifier (UC… id, @handle, or path) from a URL or raw string. */
@@ -25,6 +36,8 @@ function parseChannelRef(input: string): string {
 // ---- Saved words -----------------------------------------------------------
 
 export async function saveWord(word: string, language: string, notes?: string): Promise<Result> {
+  const denied = await requireAdmin();
+  if (denied) return denied;
   if (!word.trim()) return { ok: false, error: "empty word" };
   if (!isLang(language)) return { ok: false, error: "bad language" };
   const supabase = await createClient();
@@ -40,6 +53,8 @@ export async function saveWord(word: string, language: string, notes?: string): 
 }
 
 export async function deleteSavedWord(id: string): Promise<Result> {
+  const denied = await requireAdmin();
+  if (denied) return denied;
   const supabase = await createClient();
   const { error } = await supabase.from("saved_words").delete().eq("id", id);
   if (error) return { ok: false, error: error.message };
@@ -50,6 +65,8 @@ export async function deleteSavedWord(id: string): Promise<Result> {
 // ---- Jobs ------------------------------------------------------------------
 
 export async function enqueueDeepen(word: string, language: string): Promise<Result> {
+  const denied = await requireAdmin();
+  if (denied) return denied;
   if (!word.trim()) return { ok: false, error: "empty word" };
   if (!isLang(language)) return { ok: false, error: "bad language" };
   const supabase = await createClient();
@@ -62,6 +79,8 @@ export async function enqueueDeepen(word: string, language: string): Promise<Res
 }
 
 export async function retryJob(id: string): Promise<Result> {
+  const denied = await requireAdmin();
+  if (denied) return denied;
   const supabase = await createClient();
   const { error } = await supabase
     .from("jobs")
@@ -75,6 +94,8 @@ export async function retryJob(id: string): Promise<Result> {
 // ---- Channels --------------------------------------------------------------
 
 export async function addChannel(formData: FormData): Promise<Result> {
+  const denied = await requireAdmin();
+  if (denied) return denied;
   const ref = String(formData.get("ref") ?? "");
   const title = String(formData.get("title") ?? "").trim();
   const language = String(formData.get("language") ?? "");
@@ -102,6 +123,8 @@ export async function addChannel(formData: FormData): Promise<Result> {
 }
 
 export async function setChannelActive(id: string, active: boolean): Promise<Result> {
+  const denied = await requireAdmin();
+  if (denied) return denied;
   const supabase = await createClient();
   const { error } = await supabase.from("channels").update({ active }).eq("id", id);
   if (error) return { ok: false, error: error.message };
@@ -110,6 +133,8 @@ export async function setChannelActive(id: string, active: boolean): Promise<Res
 }
 
 export async function deleteChannel(id: string): Promise<Result> {
+  const denied = await requireAdmin();
+  if (denied) return denied;
   const supabase = await createClient();
   const { error } = await supabase.from("channels").delete().eq("id", id);
   if (error) return { ok: false, error: error.message };
@@ -119,6 +144,8 @@ export async function deleteChannel(id: string): Promise<Result> {
 
 /** Enqueue an index_channel job for a channel's YouTube id. */
 export async function indexChannelNow(ytChannelId: string, limit?: number): Promise<Result> {
+  const denied = await requireAdmin();
+  if (denied) return denied;
   const supabase = await createClient();
   const payload: Record<string, unknown> = { yt_channel_id: ytChannelId };
   if (limit && Number.isFinite(limit)) payload.limit = limit;

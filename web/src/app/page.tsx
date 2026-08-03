@@ -1,8 +1,12 @@
 import Link from "next/link";
 import { Nav } from "@/components/Nav";
 import { SearchBox } from "@/components/SearchBox";
-import { createClient } from "@/lib/supabase/server";
+import { createClient, isAdmin } from "@/lib/supabase/server";
 import { LANG_LABEL, type Lang } from "@/lib/types";
+
+// Admin/public rendering is per-request (and no-auth mode short-circuits isAdmin without
+// touching cookies, which would otherwise let Next statically prerender the admin view).
+export const dynamic = "force-dynamic";
 
 type Stat = { language: Lang; videos: number; segments: number };
 type Recent = { query: string; language: string };
@@ -41,7 +45,12 @@ async function loadRecent(): Promise<Recent[]> {
 }
 
 export default async function HomePage() {
-  const [stats, recent] = await Promise.all([loadStats(), loadRecent()]);
+  const admin = await isAdmin();
+  // Recent searches are the owner's history — admin only. Public visitors don't see them.
+  const [stats, recent] = await Promise.all([
+    loadStats(),
+    admin ? loadRecent() : Promise.resolve([]),
+  ]);
   const totalSegments = stats.reduce((n, s) => n + Number(s.segments), 0);
 
   return (
@@ -86,7 +95,7 @@ export default async function HomePage() {
                 )
                 .join(" · ")}
             </span>
-          ) : (
+          ) : admin ? (
             <span>
               Corpus is empty. Add channels on the{" "}
               <Link href="/channels" className="underline">
@@ -94,8 +103,20 @@ export default async function HomePage() {
               </Link>{" "}
               page and index them with the worker.
             </span>
+          ) : (
+            <span>The corpus is still being built — check back soon.</span>
           )}
         </div>
+
+        {!admin && (
+          <p className="text-xs text-muted">
+            Public demo — search and listen freely.{" "}
+            <Link href="/login" className="underline">
+              Sign in
+            </Link>{" "}
+            to save words and grow the corpus.
+          </p>
+        )}
       </main>
     </>
   );

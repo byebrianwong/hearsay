@@ -4,7 +4,7 @@ import { SearchBox } from "@/components/SearchBox";
 import { ResultCard } from "@/components/ResultCard";
 import { ExternalCard } from "@/components/ExternalCard";
 import { DeepenButton } from "@/components/DeepenButton";
-import { createClient } from "@/lib/supabase/server";
+import { createClient, isAdmin } from "@/lib/supabase/server";
 import { searchCorpus } from "@/lib/search";
 import { searchExternal } from "@/lib/sources";
 import { LANGS, LANG_LABEL, type CorpusResult, type Lang } from "@/lib/types";
@@ -57,8 +57,9 @@ export default async function SearchPage({
     });
   }
 
-  // Don't offer deepening when the corpus query failed — we don't know it's actually thin.
-  const suggestDeepening = query.length > 0 && !corpusError && corpusHits < 3;
+  // Deepening spends YouTube quota, so it's admin-only. Public visitors get read-only results.
+  const admin = await isAdmin();
+  const suggestDeepening = admin && query.length > 0 && !corpusError && corpusHits < 3;
   const groupedLangs = (lang === "all" ? LANGS : [lang]).filter((l) => (corpus[l]?.length ?? 0) > 0);
 
   return (
@@ -93,7 +94,7 @@ export default async function SearchPage({
                 {lang === "all" && <span className="text-muted"> · {LANG_LABEL[l]}</span>}
               </h2>
               {items.map((r) => (
-                <ResultCard key={r.segmentId} result={r} queryWord={query} />
+                <ResultCard key={r.segmentId} result={r} queryWord={query} canSave={admin} />
               ))}
             </section>
           );

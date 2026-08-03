@@ -62,9 +62,12 @@ function Badge({ children }: { children: React.ReactNode }) {
 export function ResultCard({
   result,
   queryWord,
+  canSave = true,
 }: {
   result: CorpusResult;
   queryWord: string;
+  /** Only admins can save; public viewers see the card without a Save button. */
+  canSave?: boolean;
 }) {
   const [showReading, setShowReading] = useState(false);
   const [saved, setSaved] = useState(false);
@@ -129,14 +132,16 @@ export function ResultCard({
           >
             Open on YouTube ↗
           </a>
-          <button
-            type="button"
-            onClick={onSave}
-            disabled={saving || saved}
-            className="text-muted hover:text-foreground disabled:opacity-60"
-          >
-            {saved ? "Saved ✓" : saving ? "Saving…" : "Save word"}
-          </button>
+          {canSave && (
+            <button
+              type="button"
+              onClick={onSave}
+              disabled={saving || saved}
+              className="text-muted hover:text-foreground disabled:opacity-60"
+            >
+              {saved ? "Saved ✓" : saving ? "Saving…" : "Save word"}
+            </button>
+          )}
         </div>
       </div>
     </article>

@@ -1,6 +1,6 @@
 "use server";
 
-import { createClient } from "@/lib/supabase/server";
+import { createSessionClient } from "@/lib/supabase/server";
 
 type ActionResult = { ok: boolean; error?: string };
 
@@ -13,7 +13,7 @@ export async function sendOtp(email: string): Promise<ActionResult> {
     // Do not reveal the allowed address; generic message.
     return { ok: false, error: "This email is not authorized." };
   }
-  const supabase = await createClient();
+  const supabase = await createSessionClient();
   const { error } = await supabase.auth.signInWithOtp({
     email: target,
     options: { shouldCreateUser: true },
@@ -24,7 +24,7 @@ export async function sendOtp(email: string): Promise<ActionResult> {
 
 /** Verify the emailed code. On success the session cookie is set on the response. */
 export async function verifyOtp(email: string, token: string): Promise<ActionResult> {
-  const supabase = await createClient();
+  const supabase = await createSessionClient();
   const { error } = await supabase.auth.verifyOtp({
     email: email.toLowerCase().trim(),
     token: token.trim(),

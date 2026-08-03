@@ -1,18 +1,25 @@
 import { createServerClient } from "@supabase/ssr";
 import { cookies } from "next/headers";
+import { cache } from "react";
 import { DB_SCHEMA } from "./schema";
 import { createAdminClient } from "./admin";
 import { authDisabled } from "../auth-mode";
 
 /**
- * Server Supabase client for Server Components, Route Handlers, and Server Actions.
- * Reads/writes the session cookie so requests run as the signed-in owner (RLS enforced).
- * When auth is disabled, returns the secret-key client instead (bypasses RLS, no session) so
- * the single-user app works without login — see lib/auth-mode.ts.
+ * Data client for Server Components / Route Handlers / Server Actions. Uses the secret key
+ * (bypasses RLS) so the public can READ the corpus without a session. Authorization is done in
+ * the app, not RLS: writes go through requireAdmin() (app/actions.ts) and admin-only pages are
+ * gated in middleware. SERVER ONLY — the secret key never reaches the browser.
  */
 export async function createClient() {
-  if (authDisabled()) return createAdminClient();
+  return createAdminClient();
+}
 
+/**
+ * Session (cookie) client for the auth flow only: OTP sign-in, sign-out, and reading the
+ * current user. Uses the publishable key and the request cookies.
+ */
+export async function createSessionClient() {
   const cookieStore = await cookies();
 
   return createServerClient(
@@ -30,11 +37,29 @@ export async function createClient() {
               cookieStore.set(name, value, options),
             );
           } catch {
-            // Called from a Server Component: the middleware refreshes the session cookie,
-            // so this is safe to ignore.
+            // Called from a Server Component: middleware refreshes the cookie, so ignore.
           }
         },
       },
     },
   );
 }
+
+/**
+ * True for an admin viewer: the local no-auth mode, or a signed-in session whose email equals
+ * ALLOWED_EMAIL. Memoized per request (getUser validates the token over the network). Used to
+ * gate write actions and to progressively reveal admin UI; public visitors get read-only.
+ */
+export const isAdmin = cache(async (): Promise<boolean> => {
+  if (authDisabled()) return true;
+  try {
+    const supabase = await createSessionClient();
+    const {
+      data: { user },
+    } = await supabase.auth.getUser();
+    const allowed = process.env.ALLOWED_EMAIL?.toLowerCase();
+    return !!user?.email && !!allowed && user.email.toLowerCase() === allowed;
+  } catch {
+    return false;
+  }
+});

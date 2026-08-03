@@ -2,35 +2,42 @@ import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
 import { authDisabled } from "../auth-mode";
 
-/** Paths reachable without a valid owner session. */
-const PUBLIC_PREFIXES = ["/login", "/auth"];
+/**
+ * Admin-only areas. Everything else (/, /search, /login, /auth, /api/search, /api/health,
+ * static) is public read-only, so anyone can try the app. Writes are separately enforced in
+ * the server actions via requireAdmin().
+ */
+const ADMIN_PREFIXES = ["/channels", "/jobs", "/saved"];
 
-function isPublic(pathname: string) {
-  return PUBLIC_PREFIXES.some((p) => pathname === p || pathname.startsWith(p + "/"));
+function needsAdmin(pathname: string) {
+  return ADMIN_PREFIXES.some((p) => pathname === p || pathname.startsWith(p + "/"));
+}
+
+function isAuthPath(pathname: string) {
+  return pathname === "/login" || pathname.startsWith("/auth/");
 }
 
 /**
- * Refresh the Supabase session cookie and enforce the single-user gate (HANDOFF section 13):
- * every non-public route requires a session whose email equals ALLOWED_EMAIL. API routes get
- * a JSON 401/403; pages redirect to /login. RLS mirrors this check at the database.
+ * Refreshes the Supabase session cookie on every request (so a signed-in admin stays logged in
+ * while browsing public pages) and gates the admin-only areas: an unauthenticated visitor to
+ * /channels, /jobs, or /saved is redirected to /login. Public pages pass through.
  */
 export async function updateSession(request: NextRequest) {
   let response = NextResponse.next({ request });
 
-  // No-login mode: let every route through (data is read server-side via the secret key).
+  // No-login mode (local single-user): let every route through.
   if (authDisabled()) return response;
 
   const { pathname } = request.nextUrl;
-  const isApi = pathname.startsWith("/api");
 
-  // Public paths never touch Supabase — keeps /login rendering even before env is configured.
-  if (isPublic(pathname)) return response;
+  // Auth pages never need Supabase — keeps /login rendering even before env is configured.
+  if (isAuthPath(pathname)) return response;
 
   const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
   const publishableKey = process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY;
   const allowedEmail = process.env.ALLOWED_EMAIL?.toLowerCase();
 
-  // Resolve the user; on any misconfiguration/error, degrade to unauthenticated (no 500).
+  // Refresh the session and resolve the user. On any misconfiguration/error, treat as anon.
   let userEmail: string | null = null;
   if (url && publishableKey) {
     try {
@@ -58,19 +65,16 @@ export async function updateSession(request: NextRequest) {
     }
   }
 
-  const authorized = !!userEmail && !!allowedEmail && userEmail === allowedEmail;
-
-  if (!authorized) {
-    if (isApi) {
-      return NextResponse.json(
-        { error: userEmail ? "forbidden" : "unauthorized" },
-        { status: userEmail ? 403 : 401 },
-      );
+  // Only the admin areas are gated. Public pages just get the refreshed session.
+  if (needsAdmin(pathname)) {
+    const authorized = !!userEmail && !!allowedEmail && userEmail === allowedEmail;
+    if (!authorized) {
+      const loginUrl = request.nextUrl.clone();
+      loginUrl.pathname = "/login";
+      loginUrl.searchParams.set("next", pathname);
+      if (userEmail) loginUrl.searchParams.set("error", "forbidden");
+      return NextResponse.redirect(loginUrl);
     }
-    const loginUrl = request.nextUrl.clone();
-    loginUrl.pathname = "/login";
-    if (userEmail) loginUrl.searchParams.set("error", "forbidden");
-    return NextResponse.redirect(loginUrl);
   }
 
   return response;

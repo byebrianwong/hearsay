@@ -1,11 +1,15 @@
 /**
- * When HEARSAY_AUTH_DISABLED=true, the app skips the login gate and reads/writes the database
- * with the server-side secret key (bypassing RLS) instead of an owner session. Intended for
- * local single-user use. Server-only env var — never exposed to the browser.
+ * Access model:
+ *  - Default (HEARSAY_AUTH_DISABLED unset/false): PUBLIC READ + ADMIN WRITE. Anyone can
+ *    search and read the corpus; only a signed-in ALLOWED_EMAIL session (admin) can save
+ *    words or spend YouTube quota (deepen / index channels). Correct for a public deploy.
+ *  - HEARSAY_AUTH_DISABLED=true: NO AUTH — every visitor is treated as admin and data is
+ *    read/written with the server-side secret key. For LOCAL single-user use only.
+ *    ⚠️ Never enable on a public deployment: it removes all write protection.
  *
- * ⚠️ Do NOT enable this on a public deployment: it removes ALL access control, so anyone who
- * can reach the app can search, and trigger writes (add channels, enqueue jobs, save words).
- * Leave it unset in production so Supabase Auth + the ALLOWED_EMAIL gate stay in effect.
+ * Server-only env var — never exposed to the browser. Reads that serve the public go through
+ * the secret key server-side (see lib/supabase/server.ts); writes are gated by requireAdmin()
+ * in app/actions.ts and admin-only pages are gated in middleware.
  */
 export function authDisabled(): boolean {
   return process.env.HEARSAY_AUTH_DISABLED === "true";

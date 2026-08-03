@@ -21,7 +21,20 @@ to need it there, it belongs in the worker.
 
 Playback is always via YouTube embeds or timestamped links. Never store, rehost, or serve
 downloaded audio/video. ASR temp audio is deleted immediately after transcription (a
-`finally` block). Single-user personal tool: no public signup, no multi-tenancy.
+`finally` block). No public signup, no multi-tenancy.
+
+## Access model
+
+Two modes, via `HEARSAY_AUTH_DISABLED` (`web/src/lib/auth-mode.ts`):
+- **Default (deploy): public read + admin write.** Anyone can search/read the corpus (served
+  server-side via the secret key). Only a signed-in `ALLOWED_EMAIL` admin can write — saving
+  words, and anything that spends YouTube quota (deepen / index). Writes are enforced by
+  `requireAdmin()` in `web/src/app/actions.ts` (not just hidden UI); admin pages
+  (`/channels`, `/jobs`, `/saved`) are gated in middleware.
+- **`HEARSAY_AUTH_DISABLED=true` (local): no auth**, every visitor is admin. Local only.
+
+Auth state is per-request — pages that branch on `isAdmin()` must not be statically cached
+(the home page sets `export const dynamic = "force-dynamic"`).
 
 ## Commands
 
