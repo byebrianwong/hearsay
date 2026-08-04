@@ -190,9 +190,12 @@ async function searchViaEnglish(
   if (words.length === 0) {
     return { corpus: {}, corpusHits: 0, reading: null, translatedTo: [] };
   }
+  // Search by the READING, not the kanji headword: it matches words written as kanji in the
+  // corpus (via reading-match) AND words written in kana (お婆ちゃん's reading おばあちゃん finds
+  // the kana おばあちゃん clips, which the rare kanji headword would miss).
   const perWord = await Promise.all(
     words.map((w) =>
-      searchLang(supabase, w.word, "ja").then((r) => ({ w, results: r.results })),
+      searchLang(supabase, w.reading, "ja").then((r) => ({ w, results: r.results })),
     ),
   );
 

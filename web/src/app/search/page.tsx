@@ -83,11 +83,11 @@ export default async function SearchPage({
             {translatedTo.map((t) => (
               <Link
                 key={t.word}
-                href={`/search?q=${encodeURIComponent(t.word)}&lang=ja`}
+                href={`/search?q=${encodeURIComponent(t.reading)}&lang=ja`}
                 className="cjk rounded-full border border-border px-3 py-1 hover:border-accent"
               >
                 {t.word}
-                <span className="text-muted"> · {t.reading}</span>
+                {t.word !== t.reading && <span className="text-muted"> · {t.reading}</span>}
                 {t.hits > 0 && <span className="text-muted"> ({t.hits})</span>}
               </Link>
             ))}
