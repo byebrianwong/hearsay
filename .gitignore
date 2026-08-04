@@ -44,3 +44,4 @@ supabase/.temp/
 .vercel
 .turbo
 coverage/
+.env*
