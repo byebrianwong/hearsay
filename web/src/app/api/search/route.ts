@@ -9,6 +9,7 @@ type CorpusOutcome = {
   corpusHits: number;
   reading: string | null;
   corpusError: boolean;
+  translatedTo?: { word: string; reading: string; hits: number }[];
 };
 
 const SUGGEST_DEEPENING_BELOW = 3; // section 8.8
@@ -71,6 +72,7 @@ export async function GET(request: Request) {
       !corpusResult.corpusError && corpusResult.corpusHits < SUGGEST_DEEPENING_BELOW,
     reading: corpusResult.reading,
     corpusError: corpusResult.corpusError,
+    translatedTo: corpusResult.translatedTo,
   };
   return NextResponse.json(body);
 }

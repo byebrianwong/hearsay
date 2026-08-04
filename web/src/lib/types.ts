@@ -117,6 +117,8 @@ export interface CorpusResult {
   highlight: [number, number] | null;
   /** Ordered tokens for the reading line (ruby for ja, pinyin/jyutping for zh). */
   tokens: ResultToken[];
+  /** Whole-segment romaji (ja only), for readers who prefer it over kana. */
+  romaji: string | null;
   prev: NeighborLine | null;
   next: NeighborLine | null;
 }
@@ -150,4 +152,6 @@ export interface SearchResponse {
   reading: string | null;
   /** True when the corpus query failed and only external results (if any) are present. */
   corpusError?: boolean;
+  /** When an English query was translated to Japanese words, the words searched (+ hit counts). */
+  translatedTo?: { word: string; reading: string; hits: number }[];
 }

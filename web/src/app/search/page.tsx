@@ -7,6 +7,7 @@ import { DeepenButton } from "@/components/DeepenButton";
 import { createClient, isAdmin } from "@/lib/supabase/server";
 import { searchCorpus } from "@/lib/search";
 import { searchExternal } from "@/lib/sources";
+import Link from "next/link";
 import { LANGS, LANG_LABEL, type CorpusResult, type Lang } from "@/lib/types";
 
 function parseLang(raw: string | undefined): Lang | "all" | null {
@@ -38,11 +39,12 @@ export default async function SearchPage({
         corpusHits: 0,
         reading: null as string | null,
         corpusError: true,
+        translatedTo: undefined as { word: string; reading: string; hits: number }[] | undefined,
       }),
     ),
     query ? searchExternal(supabase, query, targets).catch(() => []) : Promise.resolve([]),
   ]);
-  const { corpus, corpusHits, reading, corpusError } = corpusRes;
+  const { corpus, corpusHits, reading, corpusError, translatedTo } = corpusRes;
 
   if (query) {
     // Defer the log past render so it isn't dropped when the function returns (best effort).
@@ -72,6 +74,24 @@ export default async function SearchPage({
           <p className="rounded-lg border border-dashed border-border p-3 text-sm text-muted">
             Corpus search is temporarily unavailable. Showing external sources only.
           </p>
+        )}
+
+        {/* English -> Japanese: show the words we searched for. */}
+        {translatedTo && translatedTo.length > 0 && (
+          <div className="flex flex-wrap items-center gap-2 text-sm">
+            <span className="text-muted">“{query}” →</span>
+            {translatedTo.map((t) => (
+              <Link
+                key={t.word}
+                href={`/search?q=${encodeURIComponent(t.word)}&lang=ja`}
+                className="cjk rounded-full border border-border px-3 py-1 hover:border-accent"
+              >
+                {t.word}
+                <span className="text-muted"> · {t.reading}</span>
+                {t.hits > 0 && <span className="text-muted"> ({t.hits})</span>}
+              </Link>
+            ))}
+          </div>
         )}
 
         {query && !corpusError && (

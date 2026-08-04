@@ -1,5 +1,11 @@
 import { describe, expect, it } from "vitest";
-import { detectReading, normalizeText, prettifyReading, toHiragana } from "./normalize";
+import {
+  detectReading,
+  isEnglishQuery,
+  normalizeText,
+  prettifyReading,
+  toHiragana,
+} from "./normalize";
 
 describe("normalizeText", () => {
   it("applies t2s for cmn (沒關係 -> 没关系)", () => {
@@ -57,6 +63,18 @@ describe("detectReading", () => {
 
   it("cmn: Han query is not a pinyin reading", () => {
     expect(detectReading("没关系", "cmn")).toBeNull();
+  });
+});
+
+describe("isEnglishQuery", () => {
+  it("detects an English word (latin, not clean romaji) for ja", () => {
+    expect(isEnglishQuery("grandma", "ja")).toBe(true);
+    expect(isEnglishQuery("water", "ja")).toBe(true);
+  });
+  it("is false for clean romaji, kana, or non-ja", () => {
+    expect(isEnglishQuery("obaachan", "ja")).toBe(false);
+    expect(isEnglishQuery("おばあちゃん", "ja")).toBe(false);
+    expect(isEnglishQuery("grandma", "cmn")).toBe(false);
   });
 });
 

@@ -1,5 +1,7 @@
+import { toRomaji } from "wanakana";
 import type { DbClient } from "./supabase/schema";
-import { detectReading, normalizeText } from "./normalize";
+import { detectReading, isEnglishQuery, normalizeText } from "./normalize";
+import { lookupJapanese } from "./dictionary";
 import {
   LANGS,
   type CorpusResult,
@@ -8,6 +10,16 @@ import {
   type NeighborLine,
   type ResultToken,
 } from "./types";
+
+/** Whole-segment romaji (ja) from per-token kana readings; word-separated for readability. */
+function segmentRomaji(tokens: ResultToken[], lang: Lang): string | null {
+  if (lang !== "ja" || tokens.length === 0) return null;
+  const parts = tokens
+    .map((t) => toRomaji(t.reading ?? t.surface))
+    .map((s) => s.trim())
+    .filter(Boolean);
+  return parts.join(" ").replace(/\s+([.,!?、。！？])/g, "$1") || null;
+}
 
 const RPC_LIMIT = 60; // candidates fetched from corpus_search per language
 const DISPLAY_LIMIT = 40; // max results returned to the UI per language
@@ -148,6 +160,7 @@ export async function searchLang(
       transcriptSource: row.transcript_source,
       highlight: computeHighlight(row, rawQuery, normQuery),
       tokens: tokensBySegment.get(row.segment_id) ?? [],
+      romaji: segmentRomaji(tokensBySegment.get(row.segment_id) ?? [], row.language),
       prev,
       next,
     };
@@ -158,19 +171,68 @@ export async function searchLang(
   return { results: diversified.map((m) => m.result), reading };
 }
 
+export type CorpusSearchResult = {
+  corpus: Partial<Record<Lang, CorpusResult[]>>;
+  corpusHits: number;
+  reading: string | null;
+  translatedTo?: { word: string; reading: string; hits: number }[];
+};
+
+/**
+ * An English query with lang=ja: translate to Japanese words (Jisho), search the corpus for
+ * each, and merge — so "grandma" surfaces clips of おばあちゃん, ばあちゃん, 祖母, … deduped.
+ */
+async function searchViaEnglish(
+  supabase: DbClient,
+  english: string,
+): Promise<CorpusSearchResult> {
+  const words = await lookupJapanese(english);
+  if (words.length === 0) {
+    return { corpus: {}, corpusHits: 0, reading: null, translatedTo: [] };
+  }
+  const perWord = await Promise.all(
+    words.map((w) =>
+      searchLang(supabase, w.word, "ja").then((r) => ({ w, results: r.results })),
+    ),
+  );
+
+  const seen = new Set<number>();
+  const merged: CorpusResult[] = [];
+  const translatedTo: { word: string; reading: string; hits: number }[] = [];
+  for (const { w, results } of perWord) {
+    translatedTo.push({ word: w.word, reading: w.reading, hits: results.length });
+    for (const r of results) {
+      if (seen.has(r.segmentId)) continue;
+      seen.add(r.segmentId);
+      merged.push(r);
+    }
+  }
+  // Show words that actually have clips first; if none do, still show the top translations.
+  translatedTo.sort((a, b) => b.hits - a.hits);
+  const shown = translatedTo.filter((t) => t.hits > 0);
+  const results = merged.slice(0, DISPLAY_LIMIT);
+  return {
+    corpus: results.length ? { ja: results } : {},
+    corpusHits: results.length,
+    reading: null,
+    translatedTo: (shown.length ? shown : translatedTo.slice(0, 3)),
+  };
+}
+
 /**
  * Full corpus search. lang="all" runs every language and groups results (section 8.6:
- * kanji-only queries are ambiguous between Japanese and Chinese).
+ * kanji-only queries are ambiguous between Japanese and Chinese). An English query with
+ * lang=ja is translated to Japanese words first (see searchViaEnglish).
  */
 export async function searchCorpus(
   supabase: DbClient,
   rawQuery: string,
   lang: Lang | "all",
-): Promise<{
-  corpus: Partial<Record<Lang, CorpusResult[]>>;
-  corpusHits: number;
-  reading: string | null;
-}> {
+): Promise<CorpusSearchResult> {
+  if (lang === "ja" && isEnglishQuery(rawQuery, "ja")) {
+    return searchViaEnglish(supabase, rawQuery);
+  }
+
   const targets: Lang[] = lang === "all" ? LANGS : [lang];
   const settled = await Promise.all(
     targets.map((l) => searchLang(supabase, rawQuery, l).then((r) => ({ l, ...r }))),

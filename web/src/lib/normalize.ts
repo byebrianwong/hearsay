@@ -96,3 +96,15 @@ export function prettifyReading(reading: string, lang: Lang): string {
   if (lang === "ja") return reading;
   return reading.replace(/([1-6])(?=[a-zü])/g, "$1 ").trim();
 }
+
+/**
+ * True when the query is an English word to be translated (ja only, for now): all-latin, but
+ * NOT clean romaji (a real English word leaves stray latin when run through romaji->kana, e.g.
+ * "grandma" -> "gらんdま", whereas "obaachan" converts cleanly). Kana/kanji queries are excluded.
+ */
+export function isEnglishQuery(rawQuery: string, lang: Lang): boolean {
+  if (lang !== "ja") return false;
+  const q = collapseWhitespace(nfkc(rawQuery));
+  if (!/^[a-z][a-z'\- ]*$/i.test(q)) return false;
+  return detectReading(q, "ja") === null;
+}

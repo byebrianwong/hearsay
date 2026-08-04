@@ -102,7 +102,14 @@ export function ResultCard({
           {result.next && <p className="cjk truncate">{result.next.text}</p>}
         </div>
 
-        {showReading && <ReadingLine tokens={result.tokens} lang={result.language} />}
+        {showReading && (
+          <>
+            <ReadingLine tokens={result.tokens} lang={result.language} />
+            {result.romaji && (
+              <p className="font-mono text-sm text-muted">{result.romaji}</p>
+            )}
+          </>
+        )}
 
         <div className="flex flex-wrap items-center gap-1.5">
           <Badge>{LANG_LABEL[result.language]}</Badge>
