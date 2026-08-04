@@ -1,4 +1,5 @@
 import { Converter } from "opencc-js";
+import { toHiragana as romajiToHiragana } from "wanakana";
 import type { Lang } from "./types";
 
 // Normalization must match the worker's text_norm exactly (HANDOFF section 6):
@@ -67,6 +68,15 @@ export function detectReading(rawQuery: string, lang: Lang): string | null {
     // Require at least one kana char (avoid treating a bare "ー" or spaces as a reading).
     if (KANA_RE.test(q) && /\p{Script=Hiragana}|\p{Script=Katakana}/u.test(q)) {
       return canonReading(toHiragana(q));
+    }
+    // Romaji (wapuro) input: "obaachan" -> おばあちゃん. wanakana handles long vowels,
+    // small kana, っ / ん. Accept only a clean full conversion (no leftover latin), so a
+    // random latin string doesn't get treated as a reading.
+    if (/^[a-z][a-z'\- ]*$/i.test(q)) {
+      const kana = romajiToHiragana(q.toLowerCase());
+      if (/\p{Script=Hiragana}/u.test(kana) && !/[a-z]/i.test(kana)) {
+        return canonReading(kana);
+      }
     }
     return null;
   }

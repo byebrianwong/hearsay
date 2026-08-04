@@ -39,6 +39,12 @@ describe("detectReading", () => {
     expect(detectReading("食べる", "ja")).toBeNull();
   });
 
+  it("ja: romaji query converts to a kana reading", () => {
+    expect(detectReading("obaachan", "ja")).toBe("おばあちゃん");
+    expect(detectReading("taberu", "ja")).toBe("たべる");
+    expect(detectReading("SUSHI", "ja")).toBe("すし");
+  });
+
   it("yue: jyutping with spaces -> canonical no-space form", () => {
     expect(detectReading("m4 goi1", "yue")).toBe("m4goi1");
     expect(detectReading("m4goi1", "yue")).toBe("m4goi1");
