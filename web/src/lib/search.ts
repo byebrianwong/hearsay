@@ -80,8 +80,13 @@ export async function searchLang(
   rawQuery: string,
   lang: Lang,
 ): Promise<{ results: CorpusResult[]; reading: string | null }> {
-  const normQuery = normalizeText(rawQuery, lang);
+  let normQuery = normalizeText(rawQuery, lang);
   const reading = detectReading(rawQuery, lang);
+  // Japanese romaji input: also search the kana form as text, so multi-token words like
+  // おばあちゃん (= おばあ + ちゃん) match by substring, not only by single-token reading.
+  if (lang === "ja" && reading && /[a-z]/i.test(normQuery)) {
+    normQuery = reading;
+  }
   if (!normQuery && !reading) return { results: [], reading };
 
   const { data, error } = await supabase.rpc("corpus_search", {
